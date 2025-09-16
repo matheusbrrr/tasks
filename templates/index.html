@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Tarefas - Kanban</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#6366F1',
+                        success: '#10B981',
+                        warning: '#F59E0B',
+                        danger: '#EF4444',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+
+<body class="bg-gray-50 min-h-screen dark-mode-transition" x-data="taskManager()">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center py-4 space-y-4 sm:space-y-0">
+                <div class="flex items-center justify-center sm:justify-start">
+                    <i class="fas fa-tasks text-primary text-xl sm:text-2xl mr-2 sm:mr-3"></i>
+                    <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Sistema de Tarefas</h1>
+                </div>
+                <div
+                    class="flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4">
+                    <button @click="toggleTheme()"
+                        class="theme-toggle flex items-center justify-center p-2 rounded-lg transition-colors text-sm sm:text-base"
+                        :title="isDarkMode ? 'Modo Claro' : 'Modo Escuro'">
+                        <i :class="isDarkMode ? 'fas fa-sun' : 'fas fa-moon'"></i>
+                    </button>
+                    <button @click="syncExternalTasks()" :disabled="isLoading"
+                        class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i :class="isLoading ? 'fas fa-spinner fa-spin mr-2' : 'fas fa-sync-alt mr-2'"></i>
+                        <span x-text="isLoading ? 'Sincronizando...' : 'Sincronizar API'"></span>
+                    </button>
+                    <button @click="showCreateModal = true"
+                        class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors flex items-center justify-center text-sm sm:text-base">
+                        <i class="fas fa-plus mr-2"></i>
+                        Nova Tarefa
+                    </button>
+                    <div class="relative">
+                        <input type="text" x-model="searchTerm" @input="searchTasks" placeholder="Buscar tarefas..."
+                            class="w-full sm:w-auto pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400 text-sm"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Drag & Drop Info Banner -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+        <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-3 mb-2">
+            <div
+                class="flex flex-col sm:flex-row sm:items-center text-xs sm:text-sm text-blue-700 space-y-1 sm:space-y-0">
+                <div class="flex items-center">
+                    <i class="fas fa-info-circle mr-2"></i>
+                    <span class="font-medium">Dica:</span>
+                </div>
+                <span class="sm:ml-2">
+                    <span class="hidden sm:inline">Arraste as tarefas entre as colunas ou use os botões de ação.</span>
+                    <span class="sm:hidden">Toque para editar, use botões para mover.</span>
+                    <i class="fas fa-grip-vertical mx-1"></i> = área de arraste
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="bg-white rounded-lg shadow-sm p-4 mb-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4 items-end">
+                <div class="sm:col-span-1">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                    <select x-model="filters.status" @change="filterTasks()"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                        <option value="">Todos</option>
+                        <option value="todo">A Fazer</option>
+                        <option value="doing">Em Progresso</option>
+                        <option value="done">Concluído</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-1">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Prioridade</label>
+                    <select x-model="filters.priority" @change="filterTasks()"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                        <option value="">Todas</option>
+                        <option value="low">Baixa</option>
+                        <option value="medium">Média</option>
+                        <option value="high">Alta</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-1">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Data de Vencimento</label>
+                    <input type="date" x-model="filters.due_date" @change="filterTasks()"
+                        class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                </div>
+                <div class="sm:col-span-1 lg:col-span-1 flex items-center">
+                    <div class="flex items-center">
+                        <input type="checkbox" x-model="filters.overdue" @change="filterTasks()" id="overdue"
+                            class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded">
+                        <label for="overdue" class="ml-2 text-sm text-gray-700 whitespace-nowrap">Apenas
+                            atrasadas</label>
+                    </div>
+                </div>
+                <div class="sm:col-span-1 lg:col-span-1 flex items-center">
+                    <div class="flex items-center">
+                        <input type="checkbox" x-model="filters.externalOnly" @change="filterTasks()" id="externalOnly"
+                            class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                        <label for="externalOnly" class="ml-2 text-sm text-gray-700 whitespace-nowrap">
+                            <i class="fas fa-cloud mr-1 text-blue-500"></i>
+                            Incluir externas
+                        </label>
+                    </div>
+                </div>
+                <div class="sm:col-span-2 lg:col-span-1 xl:col-span-1 flex justify-center lg:justify-end">
+                    <button @click="clearFilters"
+                        class="w-full sm:w-auto px-4 py-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md text-sm transition-colors">
+                        <i class="fas fa-times mr-1"></i>
+                        Limpar filtros
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kanban Board -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+        <!-- Kanban Grid - Responsive (1 column on mobile, 2 on tablet, 3 on desktop) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+            <!-- To Do Column -->
+            <div class="bg-white rounded-lg shadow-sm kanban-column" data-status="todo"
+                @drop="handleDrop($event, 'todo')" @dragover.prevent @dragenter.prevent
+                :class="{'ring-2 ring-blue-300 bg-blue-50': dragOverColumn === 'todo'}">
+                <div class="bg-gray-100 px-4 py-3 rounded-t-lg border-b">
+                    <h3 class="font-semibold text-gray-700 flex items-center text-sm lg:text-base">
+                        <i class="fas fa-circle text-gray-400 mr-2"></i>
+                        A Fazer
+                        <span class="ml-auto bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full"
+                            x-text="getTodoTasks().length"></span>
+                    </h3>
+                </div>
+                <div class="p-3 lg:p-4 space-y-3 lg:space-y-4 min-h-96 drop-zone" @drop="handleDrop($event, 'todo')"
+                    @dragover.prevent="dragOverColumn = 'todo'" @dragleave="dragOverColumn = null" @dragenter.prevent>
+                    <template x-for="task in getTodoTasks()" :key="task.id">
+                        <div class="task-card bg-white border border-gray-200 rounded-lg p-3 lg:p-4 hover:shadow-md transition-all cursor-move"
+                            draggable="true" @dragstart="handleDragStart($event, task)" @dragend="handleDragEnd($event)"
+                            @click="editTask(task)" :class="{'opacity-50': draggedTask?.id === task.id}">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex items-center min-w-0">
+                                    <i class="fas fa-grip-vertical text-gray-400 mr-2 text-xs flex-shrink-0"></i>
+                                    <div class="flex items-center min-w-0">
+                                        <h4 class="font-medium text-gray-900 text-sm lg:text-base truncate"
+                                            x-text="task.title"></h4>
+                                        <i x-show="task.external_id"
+                                            class="fas fa-cloud text-blue-500 ml-2 text-xs flex-shrink-0"
+                                            title="Task externa sincronizada da API"></i>
+                                    </div>
+                                </div>
+                                <span class="priority-badge flex-shrink-0 ml-2" :class="getPriorityClass(task.priority)"
+                                    x-text="getPriorityText(task.priority)"></span>
+                            </div>
+                            <p class="text-gray-600 text-xs lg:text-sm mb-3 line-clamp-2"
+                                x-text="task.description || 'Sem descrição'"></p>
+                            <div class="flex justify-between items-center text-xs text-gray-500">
+                                <span x-show="task.due_date" x-text="formatDate(task.due_date)" class="truncate"></span>
+                                <div class="flex space-x-2 flex-shrink-0">
+                                    <button @click.stop="moveTask(task, 'doing')"
+                                        class="text-blue-500 hover:text-blue-700 p-1 hover:bg-blue-50 rounded">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button @click.stop="deleteTask(task.id)"
+                                        class="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <!-- Load More Indicator -->
+                    <div x-show="hasMoreTasks('todo')" data-load-more="todo" class="text-center py-4">
+                        <button @click="loadMoreTasks('todo')" class="text-blue-500 hover:text-blue-700 text-sm">
+                            <i class="fas fa-chevron-down mr-1"></i>
+                            Carregar mais (<span
+                                x-text="pagination.todo.total - (pagination.todo.page * pagination.todo.limit)"></span>)
+                        </button>
+                    </div>
+                    <!-- Drop zone indicator -->
+                    <div x-show="dragOverColumn === 'todo' && getTodoTasks().length === 0"
+                        class="border-2 border-dashed border-blue-300 rounded-lg p-6 lg:p-8 text-center text-blue-500">
+                        <i class="fas fa-plus-circle text-xl lg:text-2xl mb-2"></i>
+                        <p class="text-sm">Solte a tarefa aqui</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Doing Column -->
+            <div class="bg-white rounded-lg shadow-sm kanban-column" data-status="doing"
+                @drop="handleDrop($event, 'doing')" @dragover.prevent @dragenter.prevent
+                :class="{'ring-2 ring-yellow-300 bg-yellow-50': dragOverColumn === 'doing'}">
+                <div class="bg-blue-50 px-4 py-3 rounded-t-lg border-b">
+                    <h3 class="font-semibold text-blue-700 flex items-center text-sm lg:text-base">
+                        <i class="fas fa-circle text-blue-400 mr-2"></i>
+                        Em Progresso
+                        <span class="ml-auto bg-blue-200 text-blue-600 text-xs px-2 py-1 rounded-full"
+                            x-text="getDoingTasks().length"></span>
+                    </h3>
+                </div>
+                <div class="p-3 lg:p-4 space-y-3 lg:space-y-4 min-h-96 drop-zone" @drop="handleDrop($event, 'doing')"
+                    @dragover.prevent="dragOverColumn = 'doing'" @dragleave="dragOverColumn = null" @dragenter.prevent>
+                    <template x-for="task in getDoingTasks()" :key="task.id">
+                        <div class="task-card bg-white border border-blue-200 rounded-lg p-3 lg:p-4 hover:shadow-md transition-all cursor-move"
+                            draggable="true" @dragstart="handleDragStart($event, task)" @dragend="handleDragEnd($event)"
+                            @click="editTask(task)" :class="{'opacity-50': draggedTask?.id === task.id}">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex items-center min-w-0">
+                                    <i class="fas fa-grip-vertical text-gray-400 mr-2 text-xs flex-shrink-0"></i>
+                                    <div class="flex items-center min-w-0">
+                                        <h4 class="font-medium text-gray-900 text-sm lg:text-base truncate"
+                                            x-text="task.title"></h4>
+                                        <i x-show="task.external_id"
+                                            class="fas fa-cloud text-blue-500 ml-2 text-xs flex-shrink-0"
+                                            title="Task externa sincronizada da API"></i>
+                                    </div>
+                                </div>
+                                <span class="priority-badge flex-shrink-0 ml-2" :class="getPriorityClass(task.priority)"
+                                    x-text="getPriorityText(task.priority)"></span>
+                            </div>
+                            <p class="text-gray-600 text-xs lg:text-sm mb-3 line-clamp-2"
+                                x-text="task.description || 'Sem descrição'"></p>
+                            <div class="flex justify-between items-center text-xs text-gray-500">
+                                <span x-show="task.due_date" x-text="formatDate(task.due_date)" class="truncate"></span>
+                                <div class="flex space-x-2 flex-shrink-0">
+                                    <button @click.stop="moveTask(task, 'todo')"
+                                        class="text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-50 rounded">
+                                        <i class="fas fa-arrow-left"></i>
+                                    </button>
+                                    <button @click.stop="moveTask(task, 'done')"
+                                        class="text-green-500 hover:text-green-700 p-1 hover:bg-green-50 rounded">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                    <button @click.stop="deleteTask(task.id)"
+                                        class="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <!-- Load More Indicator -->
+                    <div x-show="hasMoreTasks('doing')" data-load-more="doing" class="text-center py-4">
+                        <button @click="loadMoreTasks('doing')" class="text-blue-500 hover:text-blue-700 text-sm">
+                            <i class="fas fa-chevron-down mr-1"></i>
+                            Carregar mais (<span
+                                x-text="pagination.doing.total - (pagination.doing.page * pagination.doing.limit)"></span>)
+                        </button>
+                    </div>
+                    <!-- Drop zone indicator -->
+                    <div x-show="dragOverColumn === 'doing' && getDoingTasks().length === 0"
+                        class="border-2 border-dashed border-yellow-300 rounded-lg p-6 lg:p-8 text-center text-yellow-600">
+                        <i class="fas fa-play-circle text-xl lg:text-2xl mb-2"></i>
+                        <p class="text-sm">Solte a tarefa aqui</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Done Column -->
+            <div class="bg-white rounded-lg shadow-sm kanban-column" data-status="done"
+                @drop="handleDrop($event, 'done')" @dragover.prevent @dragenter.prevent
+                :class="{'ring-2 ring-green-300 bg-green-50': dragOverColumn === 'done'}">
+                <div class="bg-green-50 px-4 py-3 rounded-t-lg border-b">
+                    <h3 class="font-semibold text-green-700 flex items-center text-sm lg:text-base">
+                        <i class="fas fa-circle text-green-400 mr-2"></i>
+                        Concluído
+                        <span class="ml-auto bg-green-200 text-green-600 text-xs px-2 py-1 rounded-full"
+                            x-text="getDoneTasks().length"></span>
+                    </h3>
+                </div>
+                <div class="p-3 lg:p-4 space-y-3 lg:space-y-4 min-h-96 drop-zone" @drop="handleDrop($event, 'done')"
+                    @dragover.prevent="dragOverColumn = 'done'" @dragleave="dragOverColumn = null" @dragenter.prevent>
+                    <template x-for="task in getDoneTasks()" :key="task.id">
+                        <div class="task-card bg-white border border-green-200 rounded-lg p-3 lg:p-4 hover:shadow-md transition-all cursor-move opacity-75"
+                            draggable="true" @dragstart="handleDragStart($event, task)" @dragend="handleDragEnd($event)"
+                            @click="editTask(task)" :class="{'opacity-25': draggedTask?.id === task.id}">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex items-center min-w-0">
+                                    <i class="fas fa-grip-vertical text-gray-400 mr-2 text-xs flex-shrink-0"></i>
+                                    <div class="flex items-center min-w-0">
+                                        <h4 class="font-medium text-gray-900 line-through text-sm lg:text-base truncate"
+                                            x-text="task.title"></h4>
+                                        <i x-show="task.external_id"
+                                            class="fas fa-cloud text-blue-500 ml-2 text-xs flex-shrink-0"
+                                            title="Task externa sincronizada da API"></i>
+                                    </div>
+                                </div>
+                                <span class="priority-badge flex-shrink-0 ml-2" :class="getPriorityClass(task.priority)"
+                                    x-text="getPriorityText(task.priority)"></span>
+                            </div>
+                            <p class="text-gray-600 text-xs lg:text-sm mb-3 line-clamp-2"
+                                x-text="task.description || 'Sem descrição'"></p>
+                            <div class="flex justify-between items-center text-xs text-gray-500">
+                                <span x-show="task.due_date" x-text="formatDate(task.due_date)" class="truncate"></span>
+                                <div class="flex space-x-2 flex-shrink-0">
+                                    <button @click.stop="moveTask(task, 'doing')"
+                                        class="text-blue-500 hover:text-blue-700 p-1 hover:bg-blue-50 rounded">
+                                        <i class="fas fa-undo"></i>
+                                    </button>
+                                    <button @click.stop="deleteTask(task.id)"
+                                        class="text-red-500 hover:text-red-700 p-1 hover:bg-red-50 rounded">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                    <!-- Load More Indicator -->
+                    <div x-show="hasMoreTasks('done')" data-load-more="done" class="text-center py-4">
+                        <button @click="loadMoreTasks('done')" class="text-green-500 hover:text-green-700 text-sm">
+                            <i class="fas fa-chevron-down mr-1"></i>
+                            Carregar mais (<span
+                                x-text="pagination.done.total - (pagination.done.page * pagination.done.limit)"></span>)
+                        </button>
+                    </div>
+                    <!-- Drop zone indicator -->
+                    <div x-show="dragOverColumn === 'done' && getDoneTasks().length === 0"
+                        class="border-2 border-dashed border-green-300 rounded-lg p-6 lg:p-8 text-center text-green-600">
+                        <i class="fas fa-check-circle text-xl lg:text-2xl mb-2"></i>
+                        <p class="text-sm">Solte a tarefa aqui</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    </div>
+    </div>
+    </div>
+    </div>
+
+    <!-- Create/Edit Task Modal -->
+    </div>
+    </div>
+    </div>
+
+    <!-- Create/Edit Task Modal -->
+    <div x-show="showCreateModal || showEditModal"
+        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" x-transition>
+        <div
+            class="bg-white rounded-lg p-4 sm:p-6 w-full max-w-md sm:max-w-lg lg:max-w-xl mx-auto max-h-screen overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg sm:text-xl font-semibold" x-text="showEditModal ? 'Editar Tarefa' : 'Nova Tarefa'">
+                </h3>
+                <button @click="closeModal" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <form @submit.prevent="saveTask">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+                        <input type="text" x-model="currentTask.title" required
+                            class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-transparent">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+                        <textarea x-model="currentTask.description" rows="3"
+                            class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-transparent resize-none"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                            <select x-model="currentTask.status"
+                                class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                                <option value="todo">A Fazer</option>
+                                <option value="doing">Em Progresso</option>
+                                <option value="done">Concluído</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Prioridade</label>
+                            <select x-model="currentTask.priority"
+                                class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                                <option value="low">Baixa</option>
+                                <option value="medium">Média</option>
+                                <option value="high">Alta</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Data de Vencimento</label>
+                            <input type="datetime-local" x-model="currentTask.due_date"
+                                class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tempo Estimado (min)</label>
+                            <input type="number" x-model="currentTask.estimated_minutes" min="0"
+                                class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tags</label>
+                        <input type="text" x-model="currentTask.tags" placeholder="Separadas por vírgula"
+                            class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-3 mt-6">
+                    <button type="button" @click="closeModal"
+                        class="w-full sm:w-auto px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 text-sm font-medium">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="w-full sm:w-auto px-4 py-2 bg-primary text-white rounded-md hover:bg-blue-600 text-sm font-medium">
+                        <span x-text="showEditModal ? 'Atualizar' : 'Criar'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+
+</html>
+
+</html>

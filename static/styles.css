@@ -1,0 +1,383 @@
+/* ===========================================
+   OTIMIZAÇÕES DE PERFORMANCE
+   =========================================== */
+
+/* Virtualização e scroll suave */
+.kanban-column {
+    /* GPU acceleration para scroll suave */
+    transform: translateZ(0);
+    will-change: scroll-position;
+    overflow-y: auto;
+    max-height: 80vh;
+}
+
+/* Lazy loading indicators */
+.load-more-indicator {
+    background-color: var(--bg-secondary);
+    border: 1px dashed var(--border-color);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    text-align: center;
+    color: var(--text-secondary);
+    transition: all 0.2s ease;
+}
+
+.load-more-indicator:hover {
+    background-color: var(--border-color);
+    color: var(--text-primary);
+}
+
+/* Otimizações para task cards */
+.task-card {
+    /* GPU acceleration */
+    transform: translateZ(0);
+    will-change: transform, box-shadow;
+    /* Contain layout para performance */
+    contain: layout style paint;
+}
+
+/* ===========================================
+   VARIÁVEIS CSS PARA MODO CLARO E ESCURO
+   =========================================== */
+
+:root {
+    /* Modo Claro */
+    --bg-primary: #f9fafb;
+    --bg-secondary: #ffffff;
+    --bg-card: #ffffff;
+    --text-primary: #111827;
+    --text-secondary: #6b7280;
+    --border-color: #e5e7eb;
+    --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --primary-blue: #3b82f6;
+    --primary-blue-hover: #2563eb;
+    --primary-blue-light: #dbeafe;
+}
+
+[data-theme="dark"] {
+    /* Modo Escuro */
+    --bg-primary: #111827;
+    --bg-secondary: #1f2937;
+    --bg-card: #374151;
+    --text-primary: #f9fafb;
+    --text-secondary: #d1d5db;
+    --border-color: #4b5563;
+    --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+}
+
+/* ===========================================
+   ESTILOS GERAIS
+   =========================================== */
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Header */
+header {
+    background-color: var(--bg-secondary);
+    border-color: var(--border-color);
+    box-shadow: var(--shadow);
+}
+
+/* Cards e Modais */
+.bg-white {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-primary);
+}
+
+.bg-gray-50 {
+    background-color: var(--bg-primary) !important;
+}
+
+.text-gray-900 {
+    color: var(--text-primary) !important;
+}
+
+.text-gray-600,
+.text-gray-500 {
+    color: var(--text-secondary) !important;
+}
+
+.border-gray-300,
+.border-gray-200 {
+    border-color: var(--border-color) !important;
+}
+
+/* Inputs e Forms */
+input,
+select,
+textarea {
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+/* ===========================================
+   COMPONENTES ESPECÍFICOS
+   =========================================== */
+
+/* Task Cards */
+.task-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    box-shadow: var(--shadow);
+    cursor: grab;
+    transition: all 0.2s ease;
+    color: var(--text-primary);
+}
+
+.task-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.task-card:active {
+    cursor: grabbing;
+}
+
+/* Drag and Drop States */
+.task-card.dragging {
+    opacity: 0.5;
+    transform: rotate(5deg);
+}
+
+.kanban-column {
+    background-color: var(--bg-secondary);
+    border: 2px dashed var(--border-color);
+    border-radius: 0.5rem;
+    min-height: 200px;
+    padding: 1rem;
+    transition: all 0.3s ease;
+}
+
+.kanban-column.drag-over {
+    border-color: var(--primary-blue);
+    background-color: var(--primary-blue-light);
+    transform: scale(1.02);
+}
+
+[data-theme="dark"] .kanban-column.drag-over {
+    background-color: rgba(59, 130, 246, 0.1);
+}
+
+/* Priority Badges */
+.priority-high {
+    background-color: #fef2f2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+}
+
+[data-theme="dark"] .priority-high {
+    background-color: rgba(220, 38, 38, 0.2);
+    color: #fca5a5;
+    border-color: rgba(220, 38, 38, 0.3);
+}
+
+.priority-medium {
+    background-color: #fef3c7;
+    color: #d97706;
+    border: 1px solid #fed7aa;
+}
+
+[data-theme="dark"] .priority-medium {
+    background-color: rgba(217, 119, 6, 0.2);
+    color: #fed7aa;
+    border-color: rgba(217, 119, 6, 0.3);
+}
+
+.priority-low {
+    background-color: #f0fdf4;
+    color: #16a34a;
+    border: 1px solid #bbf7d0;
+}
+
+[data-theme="dark"] .priority-low {
+    background-color: rgba(22, 163, 74, 0.2);
+    color: #bbf7d0;
+    border-color: rgba(22, 163, 74, 0.3);
+}
+
+/* Status Badges */
+.status-todo {
+    background-color: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+}
+
+[data-theme="dark"] .status-todo {
+    background-color: rgba(55, 65, 81, 0.5);
+    color: #d1d5db;
+    border-color: rgba(55, 65, 81, 0.7);
+}
+
+.status-doing {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+    border: 1px solid #93c5fd;
+}
+
+[data-theme="dark"] .status-doing {
+    background-color: rgba(29, 78, 216, 0.2);
+    color: #93c5fd;
+    border-color: rgba(29, 78, 216, 0.3);
+}
+
+.status-done {
+    background-color: #d1fae5;
+    color: #047857;
+    border: 1px solid #6ee7b7;
+}
+
+[data-theme="dark"] .status-done {
+    background-color: rgba(4, 120, 87, 0.2);
+    color: #6ee7b7;
+    border-color: rgba(4, 120, 87, 0.3);
+}
+
+/* ===========================================
+   BOTÕES E INTERAÇÕES
+   =========================================== */
+
+/* Botão de Theme Toggle */
+.theme-toggle {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.theme-toggle:hover {
+    background-color: var(--border-color);
+}
+
+/* Botões principais */
+.btn-primary {
+    background-color: var(--primary-blue);
+    color: white;
+}
+
+.btn-primary:hover {
+    background-color: var(--primary-blue-hover);
+}
+
+/* ===========================================
+   MODAL E OVERLAYS
+   =========================================== */
+
+.modal-overlay {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .modal-overlay {
+    background-color: rgba(0, 0, 0, 0.7);
+}
+
+.modal-content {
+    background-color: var(--bg-secondary);
+    color: var(--text-primary);
+    border-radius: 0.5rem;
+    box-shadow: var(--shadow-lg);
+}
+
+/* ===========================================
+   ANIMAÇÕES E TRANSIÇÕES
+   =========================================== */
+
+/* Drag over animations */
+@keyframes pulse-border {
+
+    0%,
+    100% {
+        border-color: rgba(59, 130, 246, 0.5);
+    }
+
+    50% {
+        border-color: rgba(59, 130, 246, 1);
+    }
+}
+
+.drop-zone-active {
+    animation: pulse-border 1.5s infinite;
+}
+
+/* Custom grip icon styling */
+.fa-grip-vertical {
+    opacity: 0.3;
+    transition: opacity 0.2s ease;
+}
+
+.task-card:hover .fa-grip-vertical {
+    opacity: 0.7;
+}
+
+/* ===========================================
+   RESPONSIVIDADE
+   =========================================== */
+
+/* Touch-friendly styles for mobile */
+@media (max-width: 768px) {
+    .task-card {
+        min-height: 80px;
+        touch-action: manipulation;
+    }
+
+    button,
+    select,
+    input,
+    textarea {
+        min-height: 44px;
+        touch-action: manipulation;
+    }
+
+    .kanban-column {
+        min-height: 150px;
+    }
+}
+
+/* Smooth scrolling for mobile tabs */
+.tab-content {
+    scroll-behavior: smooth;
+}
+
+/* Better focus states for accessibility */
+input:focus,
+select:focus,
+textarea:focus,
+button:focus {
+    outline: 2px solid var(--primary-blue);
+    outline-offset: 2px;
+}
+
+/* Mobile modal improvements */
+@media (max-width: 640px) {
+    .modal-content {
+        margin: 1rem;
+        max-height: calc(100vh - 2rem);
+    }
+}
+
+/* ===========================================
+   UTILITÁRIOS DARK MODE
+   =========================================== */
+
+.dark-mode-transition * {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}

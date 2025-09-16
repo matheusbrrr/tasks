@@ -1,0 +1,50 @@
+# Arquivos de ambiente e configuração sensível
+.env
+.env.local
+.env.production
+.env.staging
+
+# Ambiente virtual Python
+venv/
+env/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Banco de dados
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+logs/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Dependências
+node_modules/
+
+# Cache
+.cache/
+.pytest_cache/
+
+# Backup files
+*.bak
+*.backup
+
+# Arquivos temporários
+*.tmp
+*.temp
